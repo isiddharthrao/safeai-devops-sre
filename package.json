@@ -1,6 +1,6 @@
 {
   "name": "tiny-http-service",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "A small HTTP service built with Node.js core modules.",
   "main": "src/server.js",

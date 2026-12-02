@@ -2,6 +2,7 @@
 
 const http = require('node:http');
 const { handleRequest } = require('./routes');
+const { installShutdownHandlers } = require('./shutdown');
 
 function getPort(value = process.env.PORT) {
   if (value === undefined || value === '') return 8080;
@@ -59,10 +60,7 @@ if (require.main === module) {
     server.listen(port, '0.0.0.0', () => {
       console.log(`HTTP service listening on 0.0.0.0:${port}`);
     });
-    process.once('SIGTERM', () => {
-      server.close();
-      setTimeout(() => server.closeAllConnections(), 5_000).unref();
-    });
+    installShutdownHandlers(server);
   }
 }
 

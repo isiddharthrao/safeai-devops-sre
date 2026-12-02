@@ -1,0 +1,23 @@
+# Run with "promtool test rules alerts.test.yml" from this directory.
+rule_files: [alerts.yml]
+evaluation_interval: 5s
+tests:
+  - name: sustained latency fires after a minute and clears on recovery
+    interval: 5s
+    input_series:
+      - series: 'probe_duration_seconds{job="tiny-http-health",instance="tiny-http/health"}'
+        values: '0.01 0.40x13 0.01x2'
+      - series: 'probe_success{job="tiny-http-health",instance="tiny-http/health"}'
+        values: '1x16'
+      - series: 'up{job="tiny-http-health",instance="tiny-http/health"}'
+        values: '1x16'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="HealthEndpointDegraded",alertstate="firing"}) or vector(0)
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: count(ALERTS{alertname="HealthEndpointDegraded",alertstate="firing"})
+        eval_time: 65s
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: count(ALERTS{alertname="HealthEndpointDegraded",alertstate="firing"}) or vector(0)
+        eval_time: 75s
+        exp_samples: [{labels: '{}', value: 0}]

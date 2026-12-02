@@ -1,0 +1,14 @@
+groups:
+  - name: health
+    rules:
+      - alert: HealthEndpointDegraded
+        expr: |
+          probe_duration_seconds{job="tiny-http-health"} > 0.25
+          or probe_success{job="tiny-http-health"} == 0
+          or up{job="tiny-http-health"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: /health is slow, failing, or cannot be probed
+          description: For one minute, the service probe exceeded 250 ms, failed its HTTP check, or could not be collected. Check ready endpoints, pod load, and the probe target.

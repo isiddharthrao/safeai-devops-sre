@@ -2,6 +2,8 @@
 
 A dependency-free Node.js service with a health endpoint and a personalized greeting.
 
+For the Terraform-managed kind deployment, rolling update test, and health latency alert, follow the [local Kubernetes guide](infra/README.md).
+
 ## Run with Docker
 
 From the root of your clone, build the image and start the container.
