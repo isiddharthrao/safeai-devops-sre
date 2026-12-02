@@ -1,0 +1,14 @@
+{
+  "name": "tiny-http-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small HTTP service built with Node.js core modules.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.16.0"
+  }
+}
