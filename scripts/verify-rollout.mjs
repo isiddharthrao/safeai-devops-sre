@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
+const { stdout: apiUrl } = await run('terraform', ['-chdir=infra/cluster', 'output', '-raw', 'api_url'], { cwd: root });
 const kube = ['--kubeconfig=infra/cluster/kubeconfig', '-n', 'tiny-http'];
 const kubectl = (...args) => run('kubectl', [...kube, ...args], { cwd: root });
 const paths = [
@@ -22,7 +23,7 @@ if (!['--apply', '--restart'].includes(mode)) throw new Error('Use --apply or --
 // Node's HTTP client issues one request per call. Count every timeout or reset.
 function check(path, expected, agent) {
   return new Promise((resolve, reject) => {
-    const request = http.get('http://127.0.0.1:18080' + path, {
+    const request = http.get(new URL(path, apiUrl.trim()), {
       agent, signal: AbortSignal.timeout(2000),
     }, async response => {
       try {

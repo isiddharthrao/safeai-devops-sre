@@ -2,20 +2,9 @@
 
 Run these commands from the repository root. The API listens on host port 18080 and Prometheus on 19090. Both port mappings bind to loopback.
 
-## Start the cluster and workloads
+## Provisioning
 
-Install Docker with BuildKit, Terraform 1.5 or newer, kind, and kubectl. The rollout check also needs Node.js 22.16 or newer. The first apply needs network access for providers and images.
-
-```sh
-terraform -chdir=infra/cluster init
-terraform -chdir=infra/cluster apply
-terraform -chdir=infra/workloads init
-terraform -chdir=infra/workloads apply
-
-curl -fsS http://127.0.0.1:18080/health
-curl -fsS 'http://127.0.0.1:18080/hello?name=Sid'
-kubectl --kubeconfig=infra/cluster/kubeconfig -n tiny-http get deployments,pods
-```
+The [assignment quick start](../README.md#run-the-assignment) runs the full demo. For deployment alone, run `make up`. Both commands initialize and apply the two local Terraform roots in order.
 
 - `cluster/` uses the kind provider to create a single Docker-backed Kubernetes node. It writes a dedicated kubeconfig beside its local Terraform state. Keep both private.
 - `workloads/` uses the Kubernetes provider with that kubeconfig. Its separate state lets Terraform plan against a running API server.
@@ -67,12 +56,7 @@ docker run --rm --entrypoint /bin/promtool \
 
 - **Pod stuck Pending** — Inspect `kubectl --kubeconfig=infra/cluster/kubeconfig -n tiny-http describe pods`. A rollout needs room for three application pods during the update.
 - **Image missing after a manual node or image deletion** — Run `terraform -chdir=infra/workloads apply -replace=module.application.terraform_data.image` to rebuild and reload the image.
-- **Port already allocated** — Check ports 18080 and 19090 before creating the cluster. The Docker-only example uses 8080 and can run alongside kind.
+- **Port or cluster name in use** — For a second checkout, use distinct values, for example `TF_VAR_cluster_name=tiny-http-review TF_VAR_api_port=28080 TF_VAR_monitor_port=29090 make demo`. Use the same settings when reapplying that checkout. The demo prints its URLs.
 - **Alert firing** — Inspect the probe target and the current ready endpoints. Start with `kubectl --kubeconfig=infra/cluster/kubeconfig -n tiny-http get endpointslices,pods` and the Prometheus targets page.
 
-To remove this environment, destroy the workloads while their API server is available, then destroy the cluster.
-
-```sh
-terraform -chdir=infra/workloads destroy
-terraform -chdir=infra/cluster destroy
-```
+Run `make down` from the same checkout to clean up. It prompts before destroying the workloads and again before removing the cluster.

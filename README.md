@@ -1,78 +1,46 @@
-# Tiny HTTP Service
+# Tiny HTTP service
 
-A dependency-free Node.js service with a health endpoint and a personalized greeting.
+A dependency-free Node.js API running on a local kind cluster. The demo deploys it with Terraform, tests the API and its health alert, and replaces both application pods while requests are flowing.
 
-For the Terraform-managed kind deployment, rolling update test, and health latency alert, follow the [local Kubernetes guide](infra/README.md).
+## Run the assignment
 
-## Run with Docker
+From the repository root on macOS or Linux, with Docker running and Make, Terraform 1.5+, kind, kubectl, and Node.js 22.16+ with npm installed:
 
-From the root of your clone, build the image and start the container.
+```sh
+make demo
+```
+
+A successful run ends with **two replacement pods**, a request count, and **0 failed**. The service and Prometheus stay running. Use `make down` to remove the demo.
+
+```sh
+curl -fsS http://127.0.0.1:18080/health          # {"status":"ok"}
+curl -fsS 'http://127.0.0.1:18080/hello?name=Sid' # {"message":"Hello, Sid!"}
+curl -fsS http://127.0.0.1:18080/hello           # {"message":"Hello, world!"}
+```
+
+## How it works
+
+- **API.** The HTTP listener and route handlers live in `src/`. Invalid input returns JSON with HTTP 400, unknown paths return 404, and unsupported methods on known paths return 405.
+- **Rolling update.** Terraform creates the cluster, then deploys two replicas. Kubernetes waits for a replacement to pass readiness before retiring an old pod. The retiring pod continues serving for eight seconds while routing updates, then finishes in-flight requests. [Application deployment](infra/modules/application/deployment.tf)
+- **One alert.** Prometheus probes `/health` through the Kubernetes Service every five seconds. It alerts after one minute of responses above 250 ms or failed probes. A cheap endpoint can still return 200 while requests queue, so latency catches degradation early. [Alert rule](infra/modules/monitoring/alerts.yml) · [Live alerts](http://127.0.0.1:19090/alerts)
+
+## What I checked
+
+`make test` runs the Node.js endpoint and error tests plus a Prometheus rule test for sustained latency and recovery. `make demo` also checks both response bodies during a rolling restart using fresh and persistent connections, with retries disabled.
+
+In a separate **image update**, all **2,115 requests passed** while both old pods were replaced. I also introduced delay on the monitoring path. The alert fired with a successful **417 ms** health response and cleared at **10 ms**. [Reproduce an image update](infra/README.md#verify-an-update-under-traffic)
+
+## One thing I would change
+
+I would spread the replicas across worker nodes. Both pods currently share one kind node, so the rollout test demonstrates continuity during a planned update. Losing that node would take both replicas offline.
+
+## Run just the API
+
+Run `npm start` locally or use Docker alone:
 
 ```sh
 docker build -t tiny-http-service .
-docker run -d --rm --name tiny-http -p 127.0.0.1:8080:8080 tiny-http-service
+docker run --rm -p 127.0.0.1:8080:8080 tiny-http-service
 ```
 
-Try the three requests below. Each returns HTTP 200.
-
-```sh
-curl -fsS http://127.0.0.1:8080/health
-# {"status":"ok"}
-
-curl -fsS 'http://127.0.0.1:8080/hello?name=Sid'
-# {"message":"Hello, Sid!"}
-
-curl -fsS http://127.0.0.1:8080/hello
-# {"message":"Hello, world!"}
-```
-
-The image runs as the unprivileged `node` user. Its built-in Docker health check requests `/health` on the configured port. After the first successful probe, the following command prints `healthy`.
-
-```sh
-docker inspect --format '{{.State.Health.Status}}' tiny-http
-```
-
-Stop the container when finished.
-
-```sh
-docker stop tiny-http
-```
-
-## Run locally
-
-Install Node.js 22.16 or newer with npm, then run these commands from the project root. No package installation is needed.
-
-```sh
-npm test
-npm start
-```
-
-The service listens on `0.0.0.0`. The default port is `8080`. To change it locally, run `PORT=3000 npm start`. To change it inside Docker, run the following and use port 3000 in the curl commands.
-
-```sh
-docker run --rm -e PORT=3000 -p 127.0.0.1:3000:3000 tiny-http-service
-```
-
-## API errors
-
-- **400 Bad Request** — Malformed URL encoding, a request target longer than 2,048 characters, or malformed HTTP input returns `{"error":"Invalid request"}`.
-- **400 Bad Request** — A supplied `name` must occur once and contain 1–100 UTF-16 code units. Empty names and ASCII control characters also return `{"error":"Invalid name"}`. Omit the parameter for the default greeting.
-- **404 Not Found** — An unknown path returns `{"error":"Not found"}`.
-- **405 Method Not Allowed** — An unsupported method on either endpoint returns `{"error":"Method not allowed"}` and the `Allow: GET` header. HTTP HEAD responses have headers only.
-
-To inspect a status code and headers, use `curl -i`, for example `curl -i -X POST http://127.0.0.1:8080/hello`.
-
-## Tests and source
-
-`npm test` runs the built-in Node.js test runner. The suite starts a server on a temporary loopback port and covers both routes, JSON responses, error handling, and port validation.
-
-- `src/server.js` configures the HTTP listener and handles protocol errors and shutdown.
-- `src/routes.js` validates input and writes endpoint responses.
-- `test/server.test.js` contains the automated tests.
-
-## Troubleshooting
-
-- **Port already in use** — For Docker, change the host mapping to `-p 127.0.0.1:8081:8080` and use port 8081 with curl. For local execution, set `PORT` to an available port.
-- **Invalid port** — Set `PORT` to a decimal integer from 1 through 65535.
-- **Connection refused or unhealthy container** — Check `docker ps`, `docker logs tiny-http`, and `docker inspect --format '{{json .State.Health}}' tiny-http`. The last port in the mapping must match the service port inside the container.
-- **Build fails** — Check that the Docker engine is running and can pull `node:22-alpine` from Docker Hub.
+Use port 8080 in the curl examples above. The container runs as a non-root user and includes a Docker health check. If port 8080 is busy, use `PORT=8081 npm start` locally or change the Docker mapping to `127.0.0.1:8081:8080`. For cluster setup or troubleshooting, see the [infrastructure guide](infra/README.md).

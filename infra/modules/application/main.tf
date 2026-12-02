@@ -5,6 +5,7 @@ terraform {
 }
 
 variable "namespace" { type = string }
+variable "cluster_name" { type = string }
 
 locals {
   root    = abspath("${path.module}/../../..")
@@ -18,13 +19,14 @@ resource "terraform_data" "image" {
   provisioner "local-exec" {
     working_dir = local.root
     environment = {
-      IMAGE   = local.image
-      VERSION = jsondecode(file("${local.root}/package.json")).version
+      CLUSTER_NAME = var.cluster_name
+      IMAGE        = local.image
+      VERSION      = jsondecode(file("${local.root}/package.json")).version
     }
     command = <<-SH
       set -eu
       docker build --provenance=false --build-arg VERSION="$VERSION" -t "$IMAGE" .
-      kind load docker-image --name tiny-http-lab "$IMAGE"
+      kind load docker-image --name "$CLUSTER_NAME" "$IMAGE"
     SH
   }
 }

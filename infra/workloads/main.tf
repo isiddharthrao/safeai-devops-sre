@@ -8,9 +8,14 @@ terraform {
   }
 }
 
+data "terraform_remote_state" "cluster" {
+  backend = "local"
+  config  = { path = "${path.module}/../cluster/terraform.tfstate" }
+}
+
 provider "kubernetes" {
   config_path    = "${path.module}/../cluster/kubeconfig"
-  config_context = "kind-tiny-http-lab"
+  config_context = "kind-${data.terraform_remote_state.cluster.outputs.cluster_name}"
 }
 
 resource "kubernetes_namespace_v1" "lab" {
@@ -20,8 +25,9 @@ resource "kubernetes_namespace_v1" "lab" {
 }
 
 module "application" {
-  source    = "../modules/application"
-  namespace = kubernetes_namespace_v1.lab.metadata[0].name
+  source       = "../modules/application"
+  cluster_name = data.terraform_remote_state.cluster.outputs.cluster_name
+  namespace    = kubernetes_namespace_v1.lab.metadata[0].name
 }
 
 module "monitoring" {
