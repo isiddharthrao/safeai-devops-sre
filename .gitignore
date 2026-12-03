@@ -1,6 +1,0 @@
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-infra/cluster/kubeconfig
-crash.log

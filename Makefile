@@ -1,19 +1,15 @@
 .PHONY: demo up test down
 
-demo: up test
-	node scripts/verify-rollout.mjs
-	@terraform -chdir=infra/cluster output
+demo: up
+	docker compose run --rm --no-deps -T -v "$(CURDIR)/test:/app/test:ro" tiny-http node --test
+	@echo "API ready at http://127.0.0.1:$${HTTP_PORT:-18080}/health"
 
 up:
-	terraform -chdir=infra/cluster init -input=false
-	terraform -chdir=infra/cluster apply -input=false -auto-approve
-	terraform -chdir=infra/workloads init -input=false
-	terraform -chdir=infra/workloads apply -input=false -auto-approve
+	docker compose up --build -d --wait
 
 test:
 	npm test
-	docker run --rm --entrypoint /bin/promtool -v "$(CURDIR)/infra/modules/monitoring:/rules:ro" -w /rules prom/prometheus:v3.16.0 test rules alerts.test.yml
+	docker run --rm --entrypoint /bin/promtool -v "$(CURDIR)/monitoring:/rules:ro" -w /rules prom/prometheus:v3.16.0 test rules alerts.test.yml
 
 down:
-	terraform -chdir=infra/workloads destroy
-	terraform -chdir=infra/cluster destroy
+	docker compose --profile monitoring down -v

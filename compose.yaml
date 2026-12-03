@@ -1,0 +1,24 @@
+services:
+  tiny-http:
+    build: .
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-18080}:8080"
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/config/prometheus.yml
+      - --storage.tsdb.retention.time=6h
+    volumes:
+      - ./monitoring:/config:ro
+    ports:
+      - "127.0.0.1:${MONITOR_PORT:-19090}:9090"
+    depends_on: [tiny-http, blackbox]
+
+  blackbox:
+    profiles: [monitoring]
+    image: prom/blackbox-exporter:v0.29.1
+    command: [--config.file=/config/blackbox.yml]
+    volumes:
+      - ./monitoring/blackbox.yml:/config/blackbox.yml:ro

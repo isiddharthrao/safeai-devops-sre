@@ -11,4 +11,4 @@ groups:
           severity: warning
         annotations:
           summary: /health is slow, failing, or cannot be probed
-          description: For one minute, the service probe exceeded 250 ms, failed its HTTP check, or could not be collected. Check ready endpoints, pod load, and the probe target.
+          description: For one minute, the service probe exceeded 250 ms, failed its HTTP check, or could not be collected. Check the API container logs and the probe target.
